@@ -7,19 +7,35 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from rag import get_retriever
 from checker import flag_transactions
 from guardrails import make_safe
+from dotenv import load_dotenv
+load_dotenv()
+
+import shutil
+
 
 llm = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite", temperature=0)
 retriever = get_retriever()
 UPLOAD_PATH = "data/_current_upload.csv"     # where the redacted upload is staged
 
-def market_data(ticker: str) -> str:                    # Tool 1 — yfinance
+def market_data(ticker: str) -> str:                    # Tool 1 - yfinance
+    import time
     import yfinance as yf
-    hist = yf.Ticker(ticker.strip().upper()).history(period="1mo")
-    if hist.empty:
-        return f"No market data for {ticker}."
+    symbol = ticker.strip().upper().lstrip("$")
+    hist = None
+    for attempt in range(3):                            # Yahoo fails intermittently
+        try:
+            hist = yf.Ticker(symbol).history(period="1mo")
+            if not hist.empty:
+                break
+        except Exception:
+            pass
+        time.sleep(2 * (attempt + 1))
+    if hist is None or hist.empty:
+        return (f"Live market data for {symbol} is temporarily unavailable. "
+                "Tell the user the price could not be fetched right now; do not guess a price.")
     price, month_ago = hist["Close"].iloc[-1], hist["Close"].iloc[0]
     change = (price - month_ago) / month_ago * 100
-    return f"{ticker}: price ${price:.2f}, 1-month change {change:+.1f}%."
+    return f"{symbol}: price ${price:.2f}, 1-month change {change:+.1f}%."
 
 def research(query: str) -> str:                        # Tool 2 — RAG
     hits = retriever.invoke(query)
@@ -37,14 +53,20 @@ TOOLS = [
     Tool(name="MarketData", func=market_data,
          description="Get live price and 1-month trend for a stock ticker like AAPL."),
     Tool(name="Research", func=research,
-         description="Look up finance documents to ground an answer about a company or topic."),
+     description="Search the finance document library (Apple's annual report and investing guides) "
+                 "for business facts, risk factors and investing concepts. Use for any company question."),
     Tool(name="CheckTransactions", func=check_uploaded,
          description="Scan the user's uploaded transactions for suspicious activity."),
 ]
 
 SYSTEM_PROMPT = (
-    "You are AdvisorIQ, a wealth-management assistant. Use the tools to ground your "
-    "answers in real data. Be concise and never promise a specific return."
+    "You are FinPilot, a wealth-management assistant.  "
+    "For any question about a stock or company, ALWAYS call both MarketData "
+    "(convert company names to tickers, e.g. Apple -> AAPL) and Research before answering. "
+    "If the user mentions transactions, also call CheckTransactions. "
+    "Base your answer on the tool results, mention specific risks or facts from the "
+    "Research results, say when information is missing, be concise, "
+    "and never promise a specific return."
 )
 
 agent = create_agent(llm, TOOLS, system_prompt=SYSTEM_PROMPT)

@@ -4,7 +4,8 @@
 # environments and caches
 .venv/
 __pycache__/
-
+.deepeval/
+.gradio/
 
 # rebuilt on Render, never uploaded
 models/
@@ -13,4 +14,5 @@ chroma_store/
 # big dataset (keep only the small sample)
 data/paysim_full.csv
 
+# scratch
 a.txt
