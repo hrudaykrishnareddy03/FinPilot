@@ -1,0 +1,23 @@
+# LLM + agent (LangChain 1.x: create_agent lives here)
+langchain>=1.0,<2.0
+langchain-core>=1.0,<2.0
+langchain-google-genai>=3.0
+langchain-text-splitters>=1.0
+
+# Vector store for the RAG library
+langchain-chroma>=1.0
+chromadb>=1.0
+
+# Market data
+yfinance>=0.2.50
+
+# Transaction checker
+pandas>=2.2
+numpy>=1.26
+scikit-learn>=1.5
+joblib>=1.4
+
+# App
+gradio>=5.0
+
+python-dotenv>=1.0
