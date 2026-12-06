@@ -12,3 +12,5 @@ chroma_store/
 
 # big dataset (keep only the small sample)
 data/paysim_full.csv
+
+a.txt
